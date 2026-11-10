@@ -23,6 +23,7 @@ interface Transaction {
   } | null;
   is_fixed?: boolean;
   fixed_group_id?: string | null;
+  exclude_from_global?: boolean; // false = pago/deduz saldo | true = pendente/não deduz
 }
 
 // ── Donut Chart by Category ──────────────────────────────────────────────────
@@ -185,6 +186,7 @@ const ViewExpenses: React.FC = () => {
   const [selectedMonthIndex, setSelectedMonthIndex] = useState(new Date().getMonth());
   const [selectedCategory, setSelectedCategory] = useState('Categoria');
   const [selectedAccount, setSelectedAccount] = useState('Conta');
+  const [selectedStatus, setSelectedStatus] = useState<'Todos' | 'paid' | 'pending'>('Todos');
   // React Query
   const queryClient = useQueryClient();
   const { data: allTransactions = [], isLoading: transactionsLoading } = useTransactions(session?.user?.id);
@@ -249,7 +251,7 @@ const ViewExpenses: React.FC = () => {
           category_id: t.category_id,
           date: nextMonthDate.toISOString().split('T')[0],
           account: t.account,
-          exclude_from_global: false // assuming default
+          exclude_from_global: true // Cloned expense starts as pending
         };
       });
 
@@ -312,7 +314,6 @@ const ViewExpenses: React.FC = () => {
   const transactions = allTransactions.filter(t => {
     // Basic Layout Filters
     if (t.type !== 'expense') return false;
-    if (t.exclude_from_global) return false;
 
     // 1. Year Filter
     const d = new Date(t.date + 'T12:00:00');
@@ -334,6 +335,10 @@ const ViewExpenses: React.FC = () => {
       if (t.category?.name !== selectedCategory) return false;
     }
 
+    // 5. Status Filter (Pagas / Pendentes)
+    if (selectedStatus === 'paid' && t.exclude_from_global) return false;
+    if (selectedStatus === 'pending' && !t.exclude_from_global) return false;
+
     return true;
   });
 
@@ -351,6 +356,8 @@ const ViewExpenses: React.FC = () => {
   const sortedDates = Object.keys(groupedTransactions).sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
 
   const totalAmount = transactions.reduce((sum, t) => sum + t.amount, 0);
+  const paidTotal = transactions.filter(t => !t.exclude_from_global).reduce((sum, t) => sum + t.amount, 0);
+  const pendingTotal = transactions.filter(t => t.exclude_from_global).reduce((sum, t) => sum + t.amount, 0);
 
   const formatDateTitle = (dateStr: string) => {
     const d = new Date(dateStr + 'T12:00:00'); // Prevent timezone shift
@@ -400,6 +407,30 @@ const ViewExpenses: React.FC = () => {
       setShowDeleteModal(false);
       setShowDeleteFixedModal(false);
       setDeleteTarget(null);
+    }
+  };
+
+  const handleTogglePaid = async (transaction: Transaction) => {
+    const isCurrentlyPaid = !transaction.exclude_from_global;
+    const newExcludeFromGlobal = isCurrentlyPaid ? true : false;
+    const newIsPaid = !isCurrentlyPaid;
+
+    try {
+      const { error } = await supabase
+        .from('transactions')
+        .update({ exclude_from_global: newExcludeFromGlobal })
+        .eq('id', transaction.id);
+      if (error) throw error;
+      await queryClient.invalidateQueries({ queryKey: ['transactions'] });
+
+      if (newIsPaid) {
+        showToast('Despesa marcada como paga! Subtraída do saldo acumulado.', 'success');
+      } else {
+        showToast('Despesa marcada como pendente. Não subtrai do saldo.', 'info');
+      }
+    } catch (error) {
+      console.error(error);
+      showToast('Erro ao atualizar status da despesa.', 'error');
     }
   };
 
@@ -483,6 +514,18 @@ const ViewExpenses: React.FC = () => {
               <div className="flex items-baseline gap-1 mt-2">
                 <h1 className="text-4xl font-bold tracking-tight">{formatCurrency(totalAmount)}</h1>
               </div>
+              {/* Breakdown de Pago vs Pendente */}
+              <div className="flex items-center gap-3 mt-1 text-xs text-[#ffb3b8] font-medium flex-wrap">
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-emerald-400"></span>
+                  <span>Pago: {formatCurrency(paidTotal)}</span>
+                </span>
+                <span>•</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-amber-400"></span>
+                  <span>Pendente: {formatCurrency(pendingTotal)}</span>
+                </span>
+              </div>
             </div>
             <button
               onClick={() => navigate('/register', { state: { type: 'expense' } })}
@@ -531,6 +574,18 @@ const ViewExpenses: React.FC = () => {
             ]}
             minWidth="min-w-[130px]"
           />
+
+          {/* Status Filter */}
+          <CustomSelect
+            value={selectedStatus}
+            onChange={(val) => setSelectedStatus(val as 'Todos' | 'paid' | 'pending')}
+            options={[
+              { value: 'Todos', label: 'Todos os Status' },
+              { value: 'pending', label: 'Pendentes' },
+              { value: 'paid', label: 'Pagas' },
+            ]}
+            minWidth="min-w-[140px]"
+          />
           
           <div className="w-1"></div>
         </div>
@@ -565,77 +620,123 @@ const ViewExpenses: React.FC = () => {
 
                 {groupedTransactions[dateStr].map(transaction => {
                   const style = getCategoryStyle(transaction.category?.name);
+                  const isPaid = !transaction.exclude_from_global;
+
                   return (
                     <div
                       key={transaction.id}
                       onClick={() => !isSelectionMode && setSelectedExpense(transaction as Transaction)}
-                      className={`relative group flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-surface-light dark:bg-surface-dark border border-gray-100 dark:border-white/5 hover:border-primary/30 transition-all shadow-sm ${!isSelectionMode ? 'cursor-pointer active:scale-[0.98]' : ''}`}
+                      className={`relative group flex flex-col gap-2.5 p-3.5 rounded-2xl bg-surface-light dark:bg-surface-dark border ${
+                        isPaid
+                          ? 'border-gray-100 dark:border-white/5'
+                          : 'border-amber-200/80 dark:border-amber-500/20 bg-amber-50/20 dark:bg-amber-950/10'
+                      } hover:border-primary/30 transition-all shadow-sm ${!isSelectionMode ? 'cursor-pointer active:scale-[0.98]' : ''}`}
                     >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className={`flex items-center justify-center size-11 rounded-2xl ${style.bgClass} ${style.colorClass} shrink-0`}>
-                          <span className="material-symbols-outlined text-2xl">{style.icon}</span>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <div className={`flex items-center justify-center size-11 rounded-2xl ${style.bgClass} ${style.colorClass} shrink-0`}>
+                            <span className="material-symbols-outlined text-2xl">{style.icon}</span>
+                          </div>
+
+                          <div className="min-w-0">
+                            <p className={`text-[15px] font-bold text-[#111814] dark:text-white truncate ${isSelectionMode && isInstallment(transaction.description) ? 'opacity-50' : ''}`}>
+                              {transaction.description}
+                            </p>
+                            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                              <span className="text-xs text-gray-500 dark:text-gray-400">{transaction.account || 'Conta'}</span>
+                              <span className="text-gray-300 dark:text-gray-600">•</span>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-semibold border border-gray-200/50 dark:border-gray-700">
+                                {transaction.category?.name}
+                              </span>
+                              {(transaction as Transaction).is_fixed && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-primary/10 text-emerald-700 dark:text-primary font-bold flex items-center gap-0.5 border border-primary/20">
+                                  <span className="material-symbols-outlined" style={{ fontSize: '10px' }}>repeat</span>
+                                  Fixa
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </div>
 
-                        <div className="min-w-0">
-                          <p className={`text-[15px] font-bold text-[#111814] dark:text-white truncate ${isSelectionMode && isInstallment(transaction.description) ? 'opacity-50' : ''}`}>
-                            {transaction.description}
-                          </p>
-                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                            <span className="text-xs text-gray-500 dark:text-gray-400">{transaction.account || 'Conta'}</span>
-                            <span className="text-gray-300 dark:text-gray-600">•</span>
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-semibold border border-gray-200/50 dark:border-gray-700">
-                              {transaction.category?.name}
-                            </span>
-                            {(transaction as Transaction).is_fixed && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-primary/10 text-emerald-700 dark:text-primary font-bold flex items-center gap-0.5 border border-primary/20">
-                                <span className="material-symbols-outlined" style={{ fontSize: '10px' }}>repeat</span>
-                                Fixa
+                        <div className="flex items-center gap-3 shrink-0">
+                          <div className="text-right">
+                            <p className="text-sm font-bold text-red-600 dark:text-red-400 whitespace-nowrap">
+                              - {formatCurrency(transaction.amount)}
+                            </p>
+                            {isPaid ? (
+                              <span className="text-[10px] uppercase tracking-wider font-bold text-emerald-800 dark:text-primary bg-primary/10 px-1.5 py-0.5 rounded-md inline-block mt-0.5">
+                                Pago
                               </span>
+                            ) : (
+                              <span className="text-[10px] uppercase tracking-wider font-semibold text-amber-700 dark:text-amber-400 bg-amber-100/80 dark:bg-amber-900/30 px-1.5 py-0.5 rounded-md inline-block mt-0.5">
+                                Pendente
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Action Buttons */}
+                          <div className="flex items-center gap-0.5">
+                            {isSelectionMode ? (
+                              <button
+                                onClick={(e) => { e.stopPropagation(); !isInstallment(transaction.description) && toggleSelect(transaction.id); }}
+                                disabled={isInstallment(transaction.description)}
+                                className={`size-7 flex items-center justify-center rounded-full transition-colors border ${selectedIds.has(transaction.id)
+                                  ? 'bg-primary border-primary text-white'
+                                  : 'bg-transparent border-gray-300 dark:border-gray-600 text-transparent'
+                                  } disabled:opacity-30 disabled:cursor-not-allowed`}
+                              >
+                                {selectedIds.has(transaction.id) && <span className="material-symbols-outlined text-[16px]">check</span>}
+                              </button>
+                            ) : (
+                              <>
+                                <Link
+                                  to="/register"
+                                  state={{ transaction, type: 'expense' }}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="size-8 flex items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-400 hover:text-primary transition-colors"
+                                  title="Editar"
+                                >
+                                  <span className="material-symbols-outlined text-[18px]">edit</span>
+                                </Link>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); handleDeleteClick(transaction as Transaction); }}
+                                  className="size-8 flex items-center justify-center rounded-full hover:bg-red-50 dark:hover:bg-red-900/20 text-gray-400 hover:text-red-500 transition-colors"
+                                  title="Excluir"
+                                >
+                                  <span className="material-symbols-outlined text-[18px]">delete</span>
+                                </button>
+                              </>
                             )}
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
-                        <p className="text-sm font-bold text-red-600 dark:text-red-400 whitespace-nowrap">
-                          - {formatCurrency(transaction.amount)}
-                        </p>
+                      {/* Footer do Card com o Toggle "Marcar como Pago" */}
+                      {!isSelectionMode && (
+                        <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-white/5">
+                          <label
+                            className="flex items-center gap-2 cursor-pointer group/check"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="relative flex items-center">
+                              <input
+                                type="checkbox"
+                                checked={isPaid}
+                                onChange={() => handleTogglePaid(transaction as Transaction)}
+                                className="peer h-4 w-4 cursor-pointer appearance-none rounded border border-gray-300 dark:border-white/20 bg-background-light dark:bg-white/5 checked:bg-primary checked:border-primary transition-all"
+                              />
+                              <span className="material-symbols-outlined absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[#ffffff] opacity-0 peer-checked:opacity-100 pointer-events-none text-[14px]">check</span>
+                            </div>
+                            <span className={`text-xs font-semibold transition-colors select-none ${isPaid ? 'text-emerald-700 dark:text-primary font-bold' : 'text-gray-500 group-hover/check:text-emerald-700 dark:group-hover/check:text-primary'}`}>
+                              {isPaid ? 'Pago' : 'Marcar como Pago'}
+                            </span>
+                          </label>
 
-                        {/* Action Buttons */}
-                        <div className="flex items-center gap-0.5">
-                          {isSelectionMode ? (
-                            <button
-                              onClick={(e) => { e.stopPropagation(); !isInstallment(transaction.description) && toggleSelect(transaction.id); }}
-                              disabled={isInstallment(transaction.description)}
-                              className={`size-7 flex items-center justify-center rounded-full transition-colors border ${selectedIds.has(transaction.id)
-                                ? 'bg-primary border-primary text-white'
-                                : 'bg-transparent border-gray-300 dark:border-gray-600 text-transparent'
-                                } disabled:opacity-30 disabled:cursor-not-allowed`}
-                            >
-                              {selectedIds.has(transaction.id) && <span className="material-symbols-outlined text-[16px]">check</span>}
-                            </button>
-                          ) : (
-                            <>
-                              <Link
-                                to="/register"
-                                state={{ transaction, type: 'expense' }}
-                                onClick={(e) => e.stopPropagation()}
-                                className="size-8 flex items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-400 hover:text-primary transition-colors"
-                                title="Editar"
-                              >
-                                <span className="material-symbols-outlined text-[18px]">edit</span>
-                              </Link>
-                              <button
-                                onClick={(e) => { e.stopPropagation(); handleDeleteClick(transaction as Transaction); }}
-                                className="size-8 flex items-center justify-center rounded-full hover:bg-red-50 dark:hover:bg-red-900/20 text-gray-400 hover:text-red-500 transition-colors"
-                                title="Excluir"
-                              >
-                                <span className="material-symbols-outlined text-[18px]">delete</span>
-                              </button>
-                            </>
-                          )}
+                          <span className="text-[10px] text-gray-400 dark:text-gray-500 font-medium">
+                            {isPaid ? 'Subtrai do saldo' : 'Não subtrai do saldo'}
+                          </span>
                         </div>
-                      </div>
+                      )}
                     </div>
                   );
                 })}
@@ -745,7 +846,41 @@ const ViewExpenses: React.FC = () => {
                     </div>
                   </>
                 )}
+                <div className="h-px bg-gray-200 dark:bg-white/5" />
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[16px]">
+                      {!exp.exclude_from_global ? 'check_circle' : 'pending'}
+                    </span>
+                    Status
+                  </span>
+                  <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
+                    !exp.exclude_from_global
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-primary'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
+                  }`}>
+                    {!exp.exclude_from_global ? 'Pago (Subtraído do saldo)' : 'Pendente (Não subtrai)'}
+                  </span>
+                </div>
               </div>
+
+              {/* Botão de alternar Pago / Pendente no modal */}
+              <button
+                onClick={() => {
+                  handleTogglePaid(exp);
+                  setSelectedExpense({ ...exp, exclude_from_global: !exp.exclude_from_global });
+                }}
+                className={`w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 mb-3 transition-all active:scale-[0.98] ${
+                  !exp.exclude_from_global
+                    ? 'bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">
+                  {!exp.exclude_from_global ? 'undo' : 'check_circle'}
+                </span>
+                {!exp.exclude_from_global ? 'Marcar como Pendente' : 'Marcar como Pago'}
+              </button>
 
               <div className="grid grid-cols-2 gap-3">
                 <Link

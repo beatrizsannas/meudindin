@@ -114,6 +114,29 @@ const Wallet: React.FC = () => {
     }
   };
 
+  // "Passar para o mês que vem": apenas para contas não parceladas (installments_total === 1 e !is_recurring)
+  // Avança o start_payment_date em 1 mês
+  const handlePostponeToNextMonth = async (purchase: Purchase) => {
+    const [y, m] = purchase.start_payment_date.split('-');
+    const currentDate = new Date(parseInt(y), parseInt(m) - 1, 1);
+    currentDate.setMonth(currentDate.getMonth() + 1);
+    const nextMonthStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-01`;
+
+    try {
+      const { error } = await supabase
+        .from('third_party_purchases')
+        .update({ start_payment_date: nextMonthStr })
+        .eq('id', purchase.id);
+      if (error) throw error;
+      await queryClient.invalidateQueries({ queryKey: ['third-party-purchases'] });
+      const nextMonthLabel = months[currentDate.getMonth()];
+      showToast(`Dívida adiada para ${nextMonthLabel} de ${currentDate.getFullYear()}.`, 'success');
+    } catch (e) {
+      console.error(e);
+      showToast('Erro ao adiar dívida.', 'error');
+    }
+  };
+
   // "Skip this month": for recurring, mark it as paid so it disappears from current month
   const handleSkipThisMonth = async (id: string) => {
     setDeleteLoading(true);
@@ -858,6 +881,17 @@ const Wallet: React.FC = () => {
                     </label>
 
                     <div className="flex items-center gap-3">
+                      {/* Botão "Passar para o mês que vem" — apenas para contas não parceladas e pendentes */}
+                      {item.installments_total === 1 && !item.is_recurring && !item.isPaidThisMonth && !item.isFullyPaid && (
+                        <button
+                          onClick={() => handlePostponeToNextMonth(item)}
+                          className="flex items-center gap-1 text-xs font-semibold text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300 transition-colors"
+                          title="Passar para o mês que vem"
+                        >
+                          <span className="material-symbols-outlined text-[18px]">schedule_send</span>
+                          <span className="hidden sm:inline">Adiar</span>
+                        </button>
+                      )}
                       <button
                         onClick={() => handleEdit(item)}
                         className="flex items-center gap-1 text-xs font-semibold text-gray-500 hover:text-[#111814] dark:hover:text-white transition-colors"

@@ -142,7 +142,7 @@ const RegisterCost: React.FC = () => {
 
   const [transactionType, setTransactionType] = useState<'expense' | 'income'>('expense');
   const [editId, setEditId] = useState<string | null>(null);
-  const [excludeFromGlobal, setExcludeFromGlobal] = useState<boolean>(false);
+  const [excludeFromGlobal, setExcludeFromGlobal] = useState<boolean>(true);
 
   const CACHE_KEY = 'meudindin_categories_cache';
 
@@ -304,6 +304,11 @@ const RegisterCost: React.FC = () => {
 
   const handleTransactionTypeChange = (type: 'expense' | 'income') => {
     setTransactionType(type);
+    if (!editId) {
+      // Receitas entram no saldo acumulado (excludeFromGlobal = false)
+      // Despesas nascem como pendentes até serem marcadas como pagas (excludeFromGlobal = true)
+      setExcludeFromGlobal(type === 'expense');
+    }
   };
 
   const handleSave = async () => {
@@ -388,6 +393,8 @@ const RegisterCost: React.FC = () => {
               date: isoDate,
               account: 'Conta Corrente',
               payment_method: paymentMethod || null,
+              // Despesas nascem como "pendente" a menos que marcado como já pago
+              exclude_from_global: transactionType === 'expense' ? excludeFromGlobal : false,
             });
           }
 
@@ -416,6 +423,7 @@ const RegisterCost: React.FC = () => {
               is_fixed: true,
               fixed_group_id: groupId,
               payment_method: paymentMethod || null,
+              exclude_from_global: transactionType === 'expense' ? excludeFromGlobal : false,
             });
           }
 
@@ -434,6 +442,8 @@ const RegisterCost: React.FC = () => {
               date,
               account: 'Conta Corrente',
               payment_method: paymentMethod || null,
+              // Despesas nascem como "pendente" a menos que marcado como já pago
+              exclude_from_global: transactionType === 'expense' ? excludeFromGlobal : false,
             });
           if (error) throw error;
         }
@@ -608,6 +618,23 @@ const RegisterCost: React.FC = () => {
                   </button>
                 </div>
               )}
+
+              {/* Já foi paga? toggle */}
+              <div className="flex items-center justify-between py-2 border-t border-gray-100 dark:border-white/5">
+                <div className="flex flex-col">
+                  <span className="text-gray-700 dark:text-gray-300 text-sm font-medium">Despesa já paga?</span>
+                  <span className="text-xs text-gray-400 dark:text-gray-500">
+                    {!excludeFromGlobal ? 'Subtrai do saldo acumulado' : 'Fica pendente (não subtrai do saldo)'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExcludeFromGlobal(!excludeFromGlobal)}
+                  className={`w-12 h-6 rounded-full relative transition-colors ${!excludeFromGlobal ? 'bg-emerald-600 dark:bg-primary' : 'bg-gray-300 dark:bg-gray-700'}`}
+                >
+                  <div className={`absolute top-1 left-1 bg-white w-4 h-4 rounded-full transition-transform ${!excludeFromGlobal ? 'translate-x-6' : ''}`} />
+                </button>
+              </div>
             </>
           )}
 
