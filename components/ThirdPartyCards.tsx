@@ -16,6 +16,7 @@ interface Transaction {
   date: string;
   type: 'fuel' | 'maintenance'; // Deduced for UI
   dateObj: Date;
+  exclude_from_global?: boolean;
 }
 
 const ThirdPartyCards: React.FC = () => {
@@ -105,7 +106,8 @@ const ThirdPartyCards: React.FC = () => {
           amount: t.amount,
           date: t.date.split('-').reverse().join('/'),
           dateObj: new Date(t.date + 'T12:00:00'),
-          type: type
+          type: type,
+          exclude_from_global: t.exclude_from_global ?? false
         } as Transaction;
       })
       .sort((a, b) => b.dateObj.getTime() - a.dateObj.getTime());
@@ -202,7 +204,7 @@ const ThirdPartyCards: React.FC = () => {
     const [day, month, year] = item.date.split('/');
     setDate(`${year}-${month}-${day}`);
     setCategoryType(item.type);
-    setIncludeInExpenses(true); // Default, or fetch actual value if exposed
+    setIncludeInExpenses(!item.exclude_from_global);
     setIsModalOpen(true);
   };
 
