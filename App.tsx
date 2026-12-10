@@ -23,6 +23,8 @@ import Imoveis from './components/Imoveis';
 import ImovelDetail from './components/ImovelDetail';
 import Commitments from './components/Commitments';
 import GiroContas from './components/GiroContas';
+import Apostinha from './components/Apostinha';
+import ApostinhaPublica from './components/ApostinhaPublica';
 import MonthlyBackupReminderModal from './components/MonthlyBackupReminderModal';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
@@ -55,7 +57,7 @@ const BottomNav = () => {
   const location = useLocation();
   const isActive = (path: string) => location.pathname === path || (path !== '/' && location.pathname.startsWith(path));
   const hideNavPaths = ['/login', '/signup', '/forgot-password', '/reset-confirmation'];
-  if (hideNavPaths.includes(location.pathname)) return null;
+  if (hideNavPaths.includes(location.pathname) || location.pathname.startsWith('/apostinha/')) return null;
 
   const navItems = [
     { path: '/', icon: 'home', label: 'Início' },
@@ -94,7 +96,7 @@ const DesktopSidebar = () => {
   const giroEnabled = localStorage.getItem('giro_contas_enabled') === 'true';
 
   const hideNavPaths = ['/login', '/signup', '/forgot-password', '/reset-confirmation'];
-  if (hideNavPaths.includes(location.pathname)) return null;
+  if (hideNavPaths.includes(location.pathname) || location.pathname.startsWith('/apostinha/')) return null;
 
   const isActive = (path: string) => location.pathname === path || (path !== '/' && location.pathname.startsWith(path));
 
@@ -110,6 +112,7 @@ const DesktopSidebar = () => {
     { path: '/credit-cards', icon: 'credit_card', label: 'Cartões' },
     { path: '/imoveis', icon: 'apartment', label: 'Imóveis', color: 'text-blue-500' },
     ...(giroEnabled ? [{ path: '/giro-contas', icon: 'sync_alt', label: 'Giro de Contas', color: 'text-emerald-600 dark:text-emerald-400' }] : []),
+    { path: '/apostinha', icon: 'casino', label: 'Apostinha', description: 'Gerencie suas apostas e organize seus bolões.' },
     { divider: true },
     { path: '/settings', icon: 'settings', label: 'Ajustes' },
   ];
@@ -144,6 +147,7 @@ const DesktopSidebar = () => {
             <Link
               key={item.path}
               to={item.path!}
+              title={item.description}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                 isActive(item.path!)
                   ? 'bg-primary/10 dark:bg-primary/15 text-primary dark:text-primary font-bold'
@@ -270,6 +274,7 @@ const App: React.FC = () => {
                     <Route path="/signup" element={<Signup />} />
                     <Route path="/forgot-password" element={<ForgotPassword />} />
                     <Route path="/reset-confirmation" element={<ResetConfirmation />} />
+                    <Route path="/apostinha/:token" element={<ApostinhaPublica />} />
 
                     {/* Protected routes */}
                     <Route path="/*" element={
@@ -294,6 +299,7 @@ const App: React.FC = () => {
                             <Route path="/imoveis/:id" element={<ProtectedRoute><ImovelDetail /></ProtectedRoute>} />
                             <Route path="/commitments" element={<ProtectedRoute><Commitments /></ProtectedRoute>} />
                             <Route path="/giro-contas" element={<ProtectedRoute><GiroContas /></ProtectedRoute>} />
+                            <Route path="/apostinha" element={<ProtectedRoute><Apostinha /></ProtectedRoute>} />
                           </Routes>
                         </div>
 

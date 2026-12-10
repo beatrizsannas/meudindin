@@ -66,6 +66,7 @@ const SideMenu: React.FC<SideMenuProps> = ({ isOpen, onClose }) => {
     { path: '/credit-cards', icon: 'credit_card', label: 'Seus cartões' },
     { path: '/imoveis', icon: 'apartment', label: 'Imóveis', color: 'text-blue-500' },
     ...(giroEnabled ? [{ path: '/giro-contas', icon: 'sync_alt', label: 'Giro de Contas', color: 'text-emerald-600 dark:text-emerald-400' }] : []),
+    { path: '/apostinha', icon: 'casino', label: 'Apostinha', description: 'Gerencie suas apostas e organize seus bolões.' },
     { path: '/settings', icon: 'settings', label: 'Ajustes' },
   ];
 
@@ -135,7 +136,10 @@ const SideMenu: React.FC<SideMenuProps> = ({ isOpen, onClose }) => {
                     <span className={`material-symbols-outlined ${item.color || ''} ${isActive(item.path!) ? 'icon-filled' : ''}`}>
                       {item.icon}
                     </span>
-                    <span className="font-medium">{item.label}</span>
+                    <span className="font-medium">
+                      {item.label}
+                      {item.description && <span className="block text-xs font-normal text-gray-500 dark:text-gray-400">{item.description}</span>}
+                    </span>
                   </Link>
                 )
               ))}

@@ -42,6 +42,14 @@ check_*, insert_*, restore_*, query_*   scripts pontuais de diagnóstico e corre
 
 O alias `@/` aponta para a raiz do projeto.
 
+## Módulo Apostinha (bolão)
+
+- Painel em `/#/apostinha` (logado); página pública em `/#/apostinha/<token>` (sem login).
+- Arquivos: `components/Apostinha*.tsx`, `hooks/useApostinha.ts`, `lib/apostinha.ts`, `lib/apostinhaPdf.ts`.
+- Banco: `create_apostinha_tables.sql` (tabelas `apostinha_*`, RLS e funções). Precisa ser executado no SQL Editor do Supabase.
+- Visitantes não acessam tabelas: só as funções `apostinha_publica` e `apostinha_enviar`.
+- As regras (6 dezenas distintas de 01 a 60, mínimo de 5 apostas, máximo de 500 por envio) existem no frontend (`lib/apostinha.ts`) e no SQL. Alterar nos dois.
+
 ## Variáveis de ambiente
 
 Definidas em `.env` (ignorado pelo Git). Modelo em `.env.example`.
