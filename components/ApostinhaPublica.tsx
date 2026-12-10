@@ -49,6 +49,50 @@ const Aviso: React.FC<{ icone: string; titulo: string; texto: string; children?:
   </div>
 );
 
+const CHAVE_PIX = 'enviarpixprabia@gmail.com';
+const PRAZO_PAGAMENTO = '20 de dezembro';
+
+const PagamentoPix: React.FC<{ valor: number }> = ({ valor }) => {
+  const [situacao, setSituacao] = useState<'' | 'copiada' | 'falha'>('');
+
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(CHAVE_PIX);
+      setSituacao('copiada');
+    } catch {
+      setSituacao('falha');
+    }
+  };
+
+  return (
+    <section aria-labelledby="pagamento-titulo" className="w-full flex flex-col gap-3 rounded-2xl border-2 border-primary bg-primary/5 dark:bg-primary/10 p-4">
+      <h2 id="pagamento-titulo" className="text-base font-extrabold">Agora falta o pagamento</h2>
+      <p className="text-sm">
+        Faça um Pix de <strong>{moeda(valor)}</strong> até <strong>{PRAZO_PAGAMENTO}</strong>.
+      </p>
+      <div className="rounded-xl bg-white dark:bg-background-dark border border-gray-200 dark:border-white/10 p-3">
+        <p className="text-xs text-gray-600 dark:text-gray-300">Chave Pix (e-mail)</p>
+        <p className="font-bold break-all select-all">{CHAVE_PIX}</p>
+      </div>
+      <button
+        type="button"
+        onClick={copiar}
+        className="h-12 rounded-xl bg-primary-dark text-white font-bold flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <span aria-hidden="true" className="material-symbols-outlined text-[20px]">{situacao === 'copiada' ? 'check' : 'content_copy'}</span>
+        {situacao === 'copiada' ? 'Chave copiada!' : 'Copiar chave Pix'}
+      </button>
+      {situacao === 'falha' && (
+        <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-400">
+          Não foi possível copiar. Toque na chave acima para selecionar e copiar.
+        </p>
+      )}
+      <p role="status" className="sr-only">{situacao === 'copiada' ? 'Chave Pix copiada' : ''}</p>
+      <p className="text-sm font-semibold">Depois de pagar, envie o comprovante pelo WhatsApp.</p>
+    </section>
+  );
+};
+
 const ApostinhaPublica: React.FC = () => {
   const { token = '' } = useParams();
   const chave = `apostinha:${token}`;
@@ -150,9 +194,8 @@ const ApostinhaPublica: React.FC = () => {
           <h1 ref={sucessoRef} tabIndex={-1} className="text-xl font-extrabold focus:outline-none">
             Suas apostas foram recebidas com sucesso! 🍀
           </h1>
-          <p className="text-sm text-gray-600 dark:text-gray-300">
-            Agora é só combinar o pagamento com o organizador do bolão.<br />Boa sorte!
-          </p>
+          <p className="text-sm text-gray-600 dark:text-gray-300">Boa sorte!</p>
+          <PagamentoPix valor={comprovante.valor_total} />
           {comprovante.ja_registrado && (
             <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
               Este envio já tinha sido registrado. Os dados abaixo são os que o organizador recebeu.
