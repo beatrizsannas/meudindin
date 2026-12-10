@@ -4,7 +4,7 @@ import * as fs from 'fs';
 
 const parseEnv = () => {
     try {
-        const envPath = '/Users/beatrizsannas/Library/CloudStorage/GoogleDrive-beatrizsannas@gmail.com/Meu Drive/JOBS/MEU DINDIN/meu-dindin/meudindin_recuperado/.env';
+        const envPath = new URL('./.env', import.meta.url);
         const content = fs.readFileSync(envPath, 'utf-8');
         const envVars: any = {};
         content.split('\n').forEach(line => {

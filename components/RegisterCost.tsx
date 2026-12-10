@@ -165,7 +165,6 @@ const RegisterCost: React.FC = () => {
   const [paymentStartDate, setPaymentStartDate] = useState(new Date().toISOString().split('T')[0]);
   const [isInstallment, setIsInstallment] = useState(false);
   const [isFixed, setIsFixed] = useState(false);
-  const [isScanner, setIsScanner] = useState(false);
 
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
@@ -274,29 +273,6 @@ const RegisterCost: React.FC = () => {
       else {
         if (location.state.type) {
           setTransactionType(location.state.type as 'expense' | 'income');
-        }
-        if (location.state.scannedData) {
-          setIsScanner(true);
-          const data = location.state.scannedData;
-          if (data.amount) {
-            // Handle scanned amount which might be string or number
-            // Force parse to float then format
-            const parsed = typeof data.amount === 'string' ? parseFloat(data.amount) : data.amount;
-            setAmount(parsed.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-          }
-          if (data.date) setDate(data.date);
-          if (data.description) setDescription(data.description);
-          if (data.category && categories.length > 0) {
-            const catLower = data.category.toLowerCase();
-            const match = categories.find(c => {
-              if (c.name.toLowerCase() === catLower) return true;
-              return false;
-            });
-            if (match) {
-              setTransactionType(match.type as 'expense' | 'income');
-              setCategoryId(match.id);
-            }
-          }
         }
       }
     }
@@ -588,13 +564,12 @@ const RegisterCost: React.FC = () => {
           {transactionType === 'expense' && (
             <>
               {/* Parcelar toggle */}
-              <div className={`flex items-center justify-between py-2 ${isScanner || isFixed ? 'opacity-50 pointer-events-none' : ''}`}>
+              <div className={`flex items-center justify-between py-2 ${isFixed ? 'opacity-50 pointer-events-none' : ''}`}>
                 <div className="flex flex-col">
                   <span className="text-gray-500 dark:text-gray-400 text-sm font-medium">Parcelar?</span>
-                  {isScanner && <span className="text-xs text-red-400">Indisponível via Scanner</span>}
                 </div>
                 <button
-                  disabled={isScanner || isFixed}
+                  disabled={isFixed}
                   onClick={() => setIsInstallment(!isInstallment)}
                   className={`w-12 h-6 rounded-full relative transition-colors ${isInstallment ? 'bg-[#c0392b]' : 'bg-gray-300 dark:bg-gray-700'}`}
                 >

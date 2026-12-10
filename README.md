@@ -15,6 +15,6 @@ View your app in AI Studio: https://ai.studio/apps/drive/16qdB_TaW8J_Et2PNyhZHfs
 
 1. Install dependencies:
    `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+2. Copy `.env.example` to `.env` and fill in the Supabase values
 3. Run the app:
    `npm run dev`

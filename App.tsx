@@ -9,7 +9,6 @@ import Settings from './components/Settings';
 import ViewExpenses from './components/ViewExpenses';
 import ViewIncome from './components/ViewIncome';
 import SideMenu from './components/SideMenu';
-import ScanReceipt from './components/ScanReceipt';
 import ReceivablesDetails from './components/ReceivablesDetails';
 import AllPurchases from './components/AllPurchases';
 import YourCards from './components/YourCards';
@@ -289,7 +288,6 @@ const App: React.FC = () => {
                             <Route path="/settings/profile" element={<ProtectedRoute><EditProfile /></ProtectedRoute>} />
                             <Route path="/expenses" element={<ProtectedRoute><ViewExpenses /></ProtectedRoute>} />
                             <Route path="/income" element={<ProtectedRoute><ViewIncome /></ProtectedRoute>} />
-                            <Route path="/scan" element={<ProtectedRoute><ScanReceipt /></ProtectedRoute>} />
                             <Route path="/all-transactions" element={<ProtectedRoute><AllTransactions /></ProtectedRoute>} />
                             <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
                             <Route path="/imoveis" element={<ProtectedRoute><Imoveis /></ProtectedRoute>} />

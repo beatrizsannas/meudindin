@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 import fs from 'fs';
 
-const envFile = fs.readFileSync('.env.local', 'utf-8');
+const envFile = fs.readFileSync('.env', 'utf-8');
 const env: Record<string, string> = {};
 envFile.split('\n').forEach(line => {
     const [key, ...values] = line.split('=');
