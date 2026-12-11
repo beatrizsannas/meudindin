@@ -65,7 +65,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
                             disabled={isLoading}
                             className={`w-full py-3 px-4 rounded-xl font-bold text-sm text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50 disabled:scale-100 flex items-center justify-center gap-2 ${isDestructive
                                     ? 'bg-red-500 hover:bg-red-600 shadow-red-500/20'
-                                    : 'bg-[#ffffff] dark:bg-[#228b3b] dark:text-[#ffffff] hover:bg-[#004d1f] dark:hover:bg-[#0be062] shadow-[#228b3b]/20'
+                                    : 'bg-[#1b6d2f] hover:bg-[#155a26] dark:bg-[#228b3b] dark:hover:bg-[#1b6d2f] shadow-[#228b3b]/20'
                                 }`}
                         >
                             {isLoading && <span className="size-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>}

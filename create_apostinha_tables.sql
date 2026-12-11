@@ -66,6 +66,9 @@ CREATE TABLE IF NOT EXISTS public.apostinha_apostas (
   UNIQUE (participante_id, numero)
 );
 
+-- Quando o organizador marca "aposta realizada", as dezenas (sem nomes) ficam visíveis em um link público.
+ALTER TABLE public.apostinha_boloes ADD COLUMN IF NOT EXISTS apostas_realizadas_em timestamptz;
+
 CREATE INDEX IF NOT EXISTS apostinha_boloes_user_idx ON public.apostinha_boloes (user_id);
 
 -- ------------------------------------------------------------------ Segurança
@@ -170,6 +173,32 @@ AS $$
   WHERE token = p_token AND link_ativo
 $$;
 
+-- Lista pública das apostas realizadas: só dezenas e totais, sem nomes.
+-- Só responde depois que o organizador marcar "aposta realizada".
+-- A ordem é por dezenas (não por participante), para não identificar ninguém.
+CREATE OR REPLACE FUNCTION public.apostinha_apostas_publicas(p_token text)
+RETURNS json
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
+AS $$
+  SELECT json_build_object(
+    'titulo', b.titulo,
+    'valor_aposta', b.valor_aposta,
+    'realizada_em', b.apostas_realizadas_em,
+    'total_apostas', (SELECT count(*) FROM public.apostinha_apostas a
+                        JOIN public.apostinha_participantes p ON p.id = a.participante_id
+                       WHERE p.bolao_id = b.id),
+    'valor_total', b.valor_aposta * (SELECT count(*) FROM public.apostinha_apostas a
+                        JOIN public.apostinha_participantes p ON p.id = a.participante_id
+                       WHERE p.bolao_id = b.id),
+    'apostas', COALESCE((SELECT json_agg(a.dezenas ORDER BY a.dezenas)
+                           FROM public.apostinha_apostas a
+                           JOIN public.apostinha_participantes p ON p.id = a.participante_id
+                          WHERE p.bolao_id = b.id), '[]'::json)
+  )
+  FROM public.apostinha_boloes b
+  WHERE b.token = p_token AND b.apostas_realizadas_em IS NOT NULL
+$$;
+
 -- Envio de apostas pela página pública.
 CREATE OR REPLACE FUNCTION public.apostinha_enviar(p_token text, p_envio_id uuid, p_nome text, p_apostas jsonb)
 RETURNS json
@@ -196,7 +225,7 @@ BEGIN
       'valor_total', v_part.valor_total, 'protocolo', v_part.protocolo, 'ja_registrado', true);
   END IF;
 
-  IF v_bolao.status <> 'ativo' THEN
+  IF v_bolao.status <> 'ativo' OR v_bolao.apostas_realizadas_em IS NOT NULL THEN
     RAISE EXCEPTION 'Este bolão já foi encerrado e não recebe novas apostas.';
   END IF;
 
@@ -283,6 +312,7 @@ REVOKE ALL ON FUNCTION public.apostinha_salvar_participante(uuid, uuid, uuid, te
 GRANT EXECUTE ON FUNCTION public.apostinha_gravar_apostas(uuid, jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.apostinha_salvar_participante(uuid, uuid, uuid, text, jsonb, text, date) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.apostinha_publica(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.apostinha_apostas_publicas(text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.apostinha_enviar(text, uuid, text, jsonb) TO anon, authenticated;
 
 COMMIT;

@@ -69,7 +69,7 @@ export const useApostinhaAcoes = (userId: string | undefined, bolaoId: string | 
   });
 
   const atualizarBolao = useMutation({
-    mutationFn: async (mudancas: Partial<Pick<Bolao, 'status' | 'link_ativo' | 'titulo'>>) => {
+    mutationFn: async (mudancas: Partial<Pick<Bolao, 'status' | 'link_ativo' | 'titulo' | 'apostas_realizadas_em'>>) => {
       const { error } = await supabase.from('apostinha_boloes').update(mudancas).eq('id', bolaoId);
       if (error) throw error;
     },

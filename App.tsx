@@ -25,6 +25,7 @@ import Commitments from './components/Commitments';
 import GiroContas from './components/GiroContas';
 import Apostinha from './components/Apostinha';
 import ApostinhaPublica from './components/ApostinhaPublica';
+import ApostinhaRealizadas from './components/ApostinhaRealizadas';
 import MonthlyBackupReminderModal from './components/MonthlyBackupReminderModal';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
@@ -275,6 +276,7 @@ const App: React.FC = () => {
                     <Route path="/forgot-password" element={<ForgotPassword />} />
                     <Route path="/reset-confirmation" element={<ResetConfirmation />} />
                     <Route path="/apostinha/:token" element={<ApostinhaPublica />} />
+                    <Route path="/apostinha/:token/apostas" element={<ApostinhaRealizadas />} />
 
                     {/* Protected routes */}
                     <Route path="/*" element={

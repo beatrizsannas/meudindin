@@ -4,7 +4,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useApostinhaAcoes, useBoloes, useParticipantes } from '../hooks/useApostinha';
-import { Participante, StatusPagamento, linkPublico, moeda, resumoFinanceiro } from '../lib/apostinha';
+import { Participante, StatusPagamento, linkApostasRealizadas, linkPublico, moeda, resumoFinanceiro } from '../lib/apostinha';
 import { pdfApostas, pdfFinanceiro } from '../lib/apostinhaPdf';
 import { DetalhesParticipante, FormParticipante, SeloPagamento } from './ApostinhaParticipante';
 import ApostinhaModal from './ApostinhaModal';
@@ -41,6 +41,7 @@ const Apostinha: React.FC = () => {
   const [editando, setEditando] = useState<string | null>(null);
   const [excluir, setExcluir] = useState<Participante | null>(null);
   const [confirmarEncerrar, setConfirmarEncerrar] = useState(false);
+  const [confirmarRealizada, setConfirmarRealizada] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [novoTitulo, setNovoTitulo] = useState('Mega da Virada');
   const [criando, setCriando] = useState(false);
@@ -86,6 +87,15 @@ const Apostinha: React.FC = () => {
     try {
       await navigator.clipboard.writeText(linkPublico(bolao!.token));
       showToast('Link copiado!', 'success');
+    } catch {
+      showToast('Não foi possível copiar. Selecione o link e copie manualmente.', 'warning');
+    }
+  };
+
+  const copiarLinkApostas = async () => {
+    try {
+      await navigator.clipboard.writeText(linkApostasRealizadas(bolao!.token));
+      showToast('Link das apostas copiado!', 'success');
     } catch {
       showToast('Não foi possível copiar. Selecione o link e copie manualmente.', 'warning');
     }
@@ -260,7 +270,48 @@ const Apostinha: React.FC = () => {
                 >
                   <Icone nome={bolao.status === 'ativo' ? 'lock' : 'lock_open'} />{bolao.status === 'ativo' ? 'Encerrar bolão' : 'Reabrir bolão'}
                 </button>
+                {!bolao.apostas_realizadas_em && (
+                  <button type="button" disabled={acoes.atualizarBolao.isPending || !participantes.length} onClick={() => setConfirmarRealizada(true)} className={botaoSecundario}>
+                    <Icone nome="task_alt" />Aposta realizada
+                  </button>
+                )}
               </div>
+
+              {bolao.apostas_realizadas_em && (
+                <div className="flex flex-col gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 p-3">
+                  <p className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
+                    Aposta realizada em {new Date(bolao.apostas_realizadas_em).toLocaleDateString('pt-BR')}
+                  </p>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-bold text-gray-700 dark:text-gray-200">Link com todas as apostas (sem nomes)</span>
+                    <input
+                      readOnly
+                      value={linkApostasRealizadas(bolao.token)}
+                      onFocus={e => e.target.select()}
+                      className="h-10 w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white dark:bg-background-dark text-sm"
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={copiarLinkApostas} className={botaoSecundario}><Icone nome="content_copy" />Copiar link</button>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(`As apostas do bolão "${bolao.titulo}" foram feitas! Veja todas as dezenas aqui: ${linkApostasRealizadas(bolao.token)}`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={botaoSecundario}
+                    >
+                      <Icone nome="share" />WhatsApp
+                    </a>
+                    <button
+                      type="button"
+                      disabled={acoes.atualizarBolao.isPending}
+                      onClick={() => executar(acoes.atualizarBolao.mutateAsync({ apostas_realizadas_em: null }), 'Link das apostas desativado.')}
+                      className={botaoSecundario}
+                    >
+                      <Icone nome="undo" />Desfazer
+                    </button>
+                  </div>
+                </div>
+              )}
             </section>
 
             <div className="flex flex-wrap gap-2">
@@ -494,6 +545,21 @@ const Apostinha: React.FC = () => {
         title="Excluir participante"
         description={`Excluir "${excluir?.nome}" e suas ${excluir?.quantidade_apostas} apostas? Esta ação não pode ser desfeita.`}
         confirmText="Excluir"
+      />
+      <ConfirmModal
+        isOpen={confirmarRealizada}
+        onClose={() => setConfirmarRealizada(false)}
+        onConfirm={async () => {
+          const ok = await executar(
+            acoes.atualizarBolao.mutateAsync({ apostas_realizadas_em: new Date().toISOString(), status: 'encerrado' }),
+            'Aposta marcada como realizada! Copie o link para compartilhar.',
+          );
+          if (ok) setConfirmarRealizada(false);
+        }}
+        isLoading={acoes.atualizarBolao.isPending}
+        title="Aposta realizada"
+        description="Isso gera um link público com todas as dezenas apostadas e o valor total, sem os nomes. O bolão também será encerrado e não receberá novas apostas. Você pode desfazer depois."
+        confirmText="Confirmar"
       />
       <ConfirmModal
         isOpen={confirmarEncerrar}

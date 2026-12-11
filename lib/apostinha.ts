@@ -15,6 +15,7 @@ export interface Bolao {
   status: 'ativo' | 'encerrado';
   link_ativo: boolean;
   criado_em: string;
+  apostas_realizadas_em: string | null;
 }
 
 export type StatusPagamento = 'pago' | 'pendente';
@@ -111,6 +112,8 @@ export const dataBR = (iso: string) => new Date(iso.slice(0, 10) + 'T12:00:00').
 
 export const linkPublico = (token: string) =>
   `${window.location.origin}${window.location.pathname}#/apostinha/${token}`;
+
+export const linkApostasRealizadas = (token: string) => `${linkPublico(token)}/apostas`;
 
 export const resumoFinanceiro = (participantes: Participante[]) => {
   const pagos = participantes.filter(p => p.status_pagamento === 'pago');
