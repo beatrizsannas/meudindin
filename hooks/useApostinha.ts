@@ -56,10 +56,10 @@ export const useApostinhaAcoes = (userId: string | undefined, bolaoId: string | 
     queryClient.invalidateQueries({ queryKey: ['apostinha_participantes', bolaoId] });
 
   const criarBolao = useMutation({
-    mutationFn: async (titulo: string) => {
+    mutationFn: async ({ titulo, valor }: { titulo: string; valor: number }) => {
       const { data, error } = await supabase
         .from('apostinha_boloes')
-        .insert({ titulo, user_id: userId })
+        .insert({ titulo, valor_aposta: valor, user_id: userId })
         .select()
         .single();
       if (error) throw error;

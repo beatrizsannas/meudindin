@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useApostinhaAcoes, useBoloes, useParticipantes } from '../hooks/useApostinha';
-import { Participante, StatusPagamento, linkApostasRealizadas, linkPublico, moeda, resumoFinanceiro } from '../lib/apostinha';
+import { Bolao, Participante, StatusPagamento, linkApostasRealizadas, linkPublico, moeda, resumoFinanceiro } from '../lib/apostinha';
 import { pdfApostas, pdfFinanceiro } from '../lib/apostinhaPdf';
 import { DetalhesParticipante, FormParticipante, SeloPagamento } from './ApostinhaParticipante';
 import ApostinhaModal from './ApostinhaModal';
@@ -19,6 +19,61 @@ const botaoPrincipal = 'inline-flex items-center justify-center gap-1.5 h-11 px-
 const Icone: React.FC<{ nome: string }> = ({ nome }) => (
   <span aria-hidden="true" className="material-symbols-outlined text-[18px]">{nome}</span>
 );
+
+const SeletorBolao: React.FC<{ boloes: Bolao[]; selecionado: Bolao; onChange: (id: string) => void }> = ({ boloes, selecionado, onChange }) => {
+  const [aberto, setAberto] = useState(false);
+  const raiz = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => { if (!raiz.current?.contains(e.target as Node)) setAberto(false); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false); };
+    document.addEventListener('mousedown', fora);
+    document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', tecla); };
+  }, [aberto]);
+
+  return (
+    <div ref={raiz} className="relative">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={aberto}
+        aria-label={`Selecionar bolão. Atual: ${selecionado.titulo}`}
+        onClick={() => setAberto(v => !v)}
+        className="flex h-10 w-full items-center justify-between gap-2 rounded-xl bg-gray-100 dark:bg-gray-800 px-3 text-left text-base font-extrabold hover:bg-gray-200 dark:hover:bg-gray-700"
+      >
+        <span className="truncate">{selecionado.titulo}</span>
+        <span aria-hidden="true" className={`material-symbols-outlined text-[20px] transition-transform ${aberto ? 'rotate-180' : ''}`}>expand_more</span>
+      </button>
+      {aberto && (
+        <ul role="listbox" aria-label="Seus bolões" className="absolute left-0 right-0 z-30 mt-2 max-h-64 overflow-y-auto rounded-2xl bg-white dark:bg-surface-dark border border-gray-200 dark:border-white/10 p-1.5 shadow-xl">
+          {boloes.map(b => {
+            const ativo = b.id === selecionado.id;
+            return (
+              <li key={b.id} role="option" aria-selected={ativo}>
+                <button
+                  type="button"
+                  autoFocus={ativo}
+                  onClick={() => { onChange(b.id); setAberto(false); }}
+                  className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800 ${ativo ? 'bg-emerald-50 dark:bg-emerald-900/20' : ''}`}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold">{b.titulo}</span>
+                    <span className="block text-xs text-gray-600 dark:text-gray-300">
+                      {b.status === 'ativo' ? 'Ativo' : 'Encerrado'} · criado em {new Date(b.criado_em).toLocaleDateString('pt-BR')}
+                    </span>
+                  </span>
+                  {ativo && <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-primary-dark dark:text-green-300">check</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+};
 
 const Apostinha: React.FC = () => {
   const navigate = useNavigate();
@@ -44,6 +99,7 @@ const Apostinha: React.FC = () => {
   const [confirmarRealizada, setConfirmarRealizada] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [novoTitulo, setNovoTitulo] = useState('Mega da Virada');
+  const [novoValor, setNovoValor] = useState(600); // em centavos
   const [criando, setCriando] = useState(false);
 
   const emDetalhe = participantes.find(p => p.id === verId);
@@ -72,9 +128,9 @@ const Apostinha: React.FC = () => {
 
   const criar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!novoTitulo.trim() || acoes.criarBolao.isPending) return;
+    if (!novoTitulo.trim() || novoValor < 1 || acoes.criarBolao.isPending) return;
     try {
-      const novo = await acoes.criarBolao.mutateAsync(novoTitulo.trim());
+      const novo = await acoes.criarBolao.mutateAsync({ titulo: novoTitulo.trim(), valor: novoValor / 100 });
       setBolaoId(novo.id);
       setCriando(false);
       showToast('Bolão criado! Copie o link e compartilhe.', 'success');
@@ -123,8 +179,19 @@ const Apostinha: React.FC = () => {
           className="h-12 w-full rounded-xl border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-surface-dark px-4 font-medium focus:outline-none focus:ring-2 focus:ring-primary"
         />
       </label>
-      <p className="text-sm text-gray-600 dark:text-gray-300 text-left">Valor por aposta: <strong>R$ 6,00</strong></p>
-      <button type="submit" disabled={acoes.criarBolao.isPending || !novoTitulo.trim()} className={botaoPrincipal}>
+      <label className="flex flex-col gap-1.5 text-left">
+        <span className="text-sm font-bold">Valor por aposta</span>
+        <input
+          inputMode="numeric"
+          autoComplete="off"
+          value={moeda(novoValor / 100)}
+          onChange={e => setNovoValor(Math.min(Number(e.target.value.replace(/\D/g, '')) || 0, 9999999))}
+          onFocus={e => { const el = e.target; setTimeout(() => el.setSelectionRange(el.value.length, el.value.length), 0); }}
+          className="h-12 w-full rounded-xl border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-surface-dark px-4 font-medium focus:outline-none focus:ring-2 focus:ring-primary"
+        />
+        {novoValor < 1 && <span role="alert" className="text-xs font-bold text-red-700 dark:text-red-300">Informe um valor maior que zero.</span>}
+      </label>
+      <button type="submit" disabled={acoes.criarBolao.isPending || !novoTitulo.trim() || novoValor < 1} className={botaoPrincipal}>
         {acoes.criarBolao.isPending ? 'Criando...' : 'Criar bolão'}
       </button>
     </form>
@@ -209,26 +276,30 @@ const Apostinha: React.FC = () => {
           <>
             {/* Bolão e link público */}
             <section aria-label="Bolão" className={`${cartao} flex flex-col gap-3`}>
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  {boloes.data!.length > 1 ? (
+                    <SeletorBolao
+                      boloes={boloes.data!}
+                      selecionado={bolao}
+                      onChange={id => { setBolaoId(id); setBusca(''); setFiltro('todos'); }}
+                    />
+                  ) : (
+                    <h2 className="text-lg font-extrabold truncate">{bolao.titulo}</h2>
+                  )}
+                </div>
+                <button type="button" onClick={() => setCriando(true)} className={`${botaoSecundario} shrink-0`}><Icone nome="add" />Novo bolão</button>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
-                {boloes.data!.length > 1 ? (
-                  <select
-                    aria-label="Selecionar bolão"
-                    value={bolao.id}
-                    onChange={e => { setBolaoId(e.target.value); setBusca(''); setFiltro('todos'); }}
-                    className="h-10 max-w-full rounded-xl border-gray-300 dark:border-gray-600 bg-white dark:bg-surface-dark font-bold"
-                  >
-                    {boloes.data!.map(b => <option key={b.id} value={b.id}>{b.titulo}</option>)}
-                  </select>
-                ) : (
-                  <h2 className="text-lg font-extrabold">{bolao.titulo}</h2>
-                )}
                 <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${bolao.status === 'ativo' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-100'}`}>
                   {bolao.status === 'ativo' ? 'Ativo' : 'Encerrado'}
                 </span>
+                {bolao.apostas_realizadas_em && (
+                  <span className="rounded-full px-2.5 py-1 text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">Aposta realizada</span>
+                )}
                 {!bolao.link_ativo && (
                   <span className="rounded-full px-2.5 py-1 text-xs font-bold bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">Link desativado</span>
                 )}
-                <button type="button" onClick={() => setCriando(true)} className={`${botaoSecundario} ml-auto`}><Icone nome="add" />Novo bolão</button>
               </div>
 
               <label className="flex flex-col gap-1">
