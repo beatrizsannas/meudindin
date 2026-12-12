@@ -67,6 +67,7 @@ const SideMenu: React.FC<SideMenuProps> = ({ isOpen, onClose }) => {
     { path: '/imoveis', icon: 'apartment', label: 'Imóveis', color: 'text-blue-500' },
     ...(giroEnabled ? [{ path: '/giro-contas', icon: 'sync_alt', label: 'Giro de Contas', color: 'text-emerald-600 dark:text-emerald-400' }] : []),
     { path: '/apostinha', icon: 'casino', label: 'Apostinha', description: 'Gerencie suas apostas e organize seus bolões.' },
+    { path: '/auloes', icon: 'school', label: 'Aulões', description: 'Crie aulões, gerencie inscrições e acompanhe pagamentos.' },
     { path: '/settings', icon: 'settings', label: 'Ajustes' },
   ];
 

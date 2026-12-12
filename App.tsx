@@ -26,6 +26,10 @@ import GiroContas from './components/GiroContas';
 import Apostinha from './components/Apostinha';
 import ApostinhaPublica from './components/ApostinhaPublica';
 import ApostinhaRealizadas from './components/ApostinhaRealizadas';
+import Auloes from './components/Auloes';
+import AulaoGerenciar from './components/AulaoGerenciar';
+import AulaoPublico from './components/AulaoPublico';
+import AulaoAcompanhamento from './components/AulaoAcompanhamento';
 import MonthlyBackupReminderModal from './components/MonthlyBackupReminderModal';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
@@ -58,7 +62,7 @@ const BottomNav = () => {
   const location = useLocation();
   const isActive = (path: string) => location.pathname === path || (path !== '/' && location.pathname.startsWith(path));
   const hideNavPaths = ['/login', '/signup', '/forgot-password', '/reset-confirmation'];
-  if (hideNavPaths.includes(location.pathname) || location.pathname.startsWith('/apostinha/')) return null;
+  if (hideNavPaths.includes(location.pathname) || location.pathname.startsWith('/apostinha/') || location.pathname.startsWith('/auloes/inscricao/') || location.pathname.startsWith('/auloes/participantes/')) return null;
 
   const navItems = [
     { path: '/', icon: 'home', label: 'Início' },
@@ -97,7 +101,7 @@ const DesktopSidebar = () => {
   const giroEnabled = localStorage.getItem('giro_contas_enabled') === 'true';
 
   const hideNavPaths = ['/login', '/signup', '/forgot-password', '/reset-confirmation'];
-  if (hideNavPaths.includes(location.pathname) || location.pathname.startsWith('/apostinha/')) return null;
+  if (hideNavPaths.includes(location.pathname) || location.pathname.startsWith('/apostinha/') || location.pathname.startsWith('/auloes/inscricao/') || location.pathname.startsWith('/auloes/participantes/')) return null;
 
   const isActive = (path: string) => location.pathname === path || (path !== '/' && location.pathname.startsWith(path));
 
@@ -114,6 +118,7 @@ const DesktopSidebar = () => {
     { path: '/imoveis', icon: 'apartment', label: 'Imóveis', color: 'text-blue-500' },
     ...(giroEnabled ? [{ path: '/giro-contas', icon: 'sync_alt', label: 'Giro de Contas', color: 'text-emerald-600 dark:text-emerald-400' }] : []),
     { path: '/apostinha', icon: 'casino', label: 'Apostinha', description: 'Gerencie suas apostas e organize seus bolões.' },
+    { path: '/auloes', icon: 'school', label: 'Aulões', description: 'Crie aulões, gerencie inscrições e acompanhe pagamentos.' },
     { divider: true },
     { path: '/settings', icon: 'settings', label: 'Ajustes' },
   ];
@@ -277,6 +282,8 @@ const App: React.FC = () => {
                     <Route path="/reset-confirmation" element={<ResetConfirmation />} />
                     <Route path="/apostinha/:token" element={<ApostinhaPublica />} />
                     <Route path="/apostinha/:token/apostas" element={<ApostinhaRealizadas />} />
+                    <Route path="/auloes/inscricao/:token" element={<AulaoPublico />} />
+                    <Route path="/auloes/participantes/:token" element={<AulaoAcompanhamento />} />
 
                     {/* Protected routes */}
                     <Route path="/*" element={
@@ -302,6 +309,8 @@ const App: React.FC = () => {
                             <Route path="/commitments" element={<ProtectedRoute><Commitments /></ProtectedRoute>} />
                             <Route path="/giro-contas" element={<ProtectedRoute><GiroContas /></ProtectedRoute>} />
                             <Route path="/apostinha" element={<ProtectedRoute><Apostinha /></ProtectedRoute>} />
+                            <Route path="/auloes" element={<ProtectedRoute><Auloes /></ProtectedRoute>} />
+                            <Route path="/auloes/:id" element={<ProtectedRoute><AulaoGerenciar /></ProtectedRoute>} />
                           </Routes>
                         </div>
 

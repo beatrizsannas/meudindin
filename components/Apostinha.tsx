@@ -1,13 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useApostinhaAcoes, useBoloes, useParticipantes } from '../hooks/useApostinha';
-import { Bolao, Participante, StatusPagamento, linkApostasRealizadas, linkPublico, moeda, resumoFinanceiro } from '../lib/apostinha';
+import { Participante, StatusPagamento, linkApostasRealizadas, linkPublico, moeda, resumoFinanceiro } from '../lib/apostinha';
 import { pdfApostas, pdfFinanceiro } from '../lib/apostinhaPdf';
 import { DetalhesParticipante, FormParticipante, SeloPagamento } from './ApostinhaParticipante';
 import ApostinhaModal from './ApostinhaModal';
+import Seletor from './Seletor';
 import ConfirmModal from './ConfirmModal';
 
 type Filtro = 'todos' | StatusPagamento;
@@ -19,61 +20,6 @@ const botaoPrincipal = 'inline-flex items-center justify-center gap-1.5 h-11 px-
 const Icone: React.FC<{ nome: string }> = ({ nome }) => (
   <span aria-hidden="true" className="material-symbols-outlined text-[18px]">{nome}</span>
 );
-
-const SeletorBolao: React.FC<{ boloes: Bolao[]; selecionado: Bolao; onChange: (id: string) => void }> = ({ boloes, selecionado, onChange }) => {
-  const [aberto, setAberto] = useState(false);
-  const raiz = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: MouseEvent) => { if (!raiz.current?.contains(e.target as Node)) setAberto(false); };
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false); };
-    document.addEventListener('mousedown', fora);
-    document.addEventListener('keydown', tecla);
-    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', tecla); };
-  }, [aberto]);
-
-  return (
-    <div ref={raiz} className="relative">
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={aberto}
-        aria-label={`Selecionar bolão. Atual: ${selecionado.titulo}`}
-        onClick={() => setAberto(v => !v)}
-        className="flex h-10 w-full items-center justify-between gap-2 rounded-xl bg-gray-100 dark:bg-gray-800 px-3 text-left text-base font-extrabold hover:bg-gray-200 dark:hover:bg-gray-700"
-      >
-        <span className="truncate">{selecionado.titulo}</span>
-        <span aria-hidden="true" className={`material-symbols-outlined text-[20px] transition-transform ${aberto ? 'rotate-180' : ''}`}>expand_more</span>
-      </button>
-      {aberto && (
-        <ul role="listbox" aria-label="Seus bolões" className="absolute left-0 right-0 z-30 mt-2 max-h-64 overflow-y-auto rounded-2xl bg-white dark:bg-surface-dark border border-gray-200 dark:border-white/10 p-1.5 shadow-xl">
-          {boloes.map(b => {
-            const ativo = b.id === selecionado.id;
-            return (
-              <li key={b.id} role="option" aria-selected={ativo}>
-                <button
-                  type="button"
-                  autoFocus={ativo}
-                  onClick={() => { onChange(b.id); setAberto(false); }}
-                  className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800 ${ativo ? 'bg-emerald-50 dark:bg-emerald-900/20' : ''}`}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold">{b.titulo}</span>
-                    <span className="block text-xs text-gray-600 dark:text-gray-300">
-                      {b.status === 'ativo' ? 'Ativo' : 'Encerrado'} · criado em {new Date(b.criado_em).toLocaleDateString('pt-BR')}
-                    </span>
-                  </span>
-                  {ativo && <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-primary-dark dark:text-green-300">check</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
-};
 
 const Apostinha: React.FC = () => {
   const navigate = useNavigate();
@@ -279,9 +225,14 @@ const Apostinha: React.FC = () => {
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   {boloes.data!.length > 1 ? (
-                    <SeletorBolao
-                      boloes={boloes.data!}
-                      selecionado={bolao}
+                    <Seletor
+                      rotulo="Selecionar bolão"
+                      opcoes={boloes.data!.map(b => ({
+                        valor: b.id,
+                        rotulo: b.titulo,
+                        detalhe: `${b.status === 'ativo' ? 'Ativo' : 'Encerrado'} · criado em ${new Date(b.criado_em).toLocaleDateString('pt-BR')}`,
+                      }))}
+                      valor={bolao.id}
                       onChange={id => { setBolaoId(id); setBusca(''); setFiltro('todos'); }}
                     />
                   ) : (

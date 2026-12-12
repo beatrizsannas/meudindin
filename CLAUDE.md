@@ -50,6 +50,15 @@ O alias `@/` aponta para a raiz do projeto.
 - Visitantes não acessam tabelas: só as funções `apostinha_publica` e `apostinha_enviar`.
 - As regras (6 dezenas distintas de 01 a 60, mínimo de 5 apostas, máximo de 500 por envio) existem no frontend (`lib/apostinha.ts`) e no SQL. Alterar nos dois.
 
+## Módulo Aulões
+
+- Painel em `/#/auloes` e gerenciamento em `/#/auloes/<id>` (logado). Páginas públicas, sem login: inscrição em `/#/auloes/inscricao/<token>` e acompanhamento (só números) em `/#/auloes/participantes/<token>`.
+- Arquivos: `components/Aulao*.tsx`, `components/Auloes*.tsx`, `components/Seletor.tsx` (lista suspensa compartilhada com a Apostinha), `hooks/useAuloes.ts`, `lib/auloes.ts`, `lib/auloesPdf.ts`.
+- Banco: `create_auloes_tables.sql` (tabelas `auloes` e `auloes_inscricoes`, RLS, gatilhos de vagas e funções). Precisa ser executado no SQL Editor do Supabase.
+- Visitantes não acessam tabelas: só as funções `aulao_publico`, `aulao_inscrever` e `aulao_acompanhamento`. A chave Pix só é devolvida depois da inscrição; o link da transmissão nunca é público.
+- Prazos: `prazo_inscricao` fecha a inscrição pública; `prazo_pagamento` cancela automaticamente inscrições pendentes (`auloes_cancelar_vencidas`, chamada pelas páginas públicas e pelo painel; sem agendador). Cadastro manual e inscrição reativada pelo organizador ficam isentos; aulão gratuito nunca cancela. Prazos valem até 23:59 no horário de Brasília.
+- As vagas por modalidade são garantidas por gatilho no banco (nunca passam do limite, nem em cadastro manual ou reativação). Alterar regras de vaga no SQL e conferir `lib/auloes.ts`.
+
 ## Variáveis de ambiente
 
 Definidas em `.env` (ignorado pelo Git). Modelo em `.env.example`.

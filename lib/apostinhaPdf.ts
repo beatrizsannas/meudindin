@@ -1,21 +1,21 @@
 // Relatórios em PDF da Apostinha (jsPDF + autotable, carregados por CDN em index.html).
 import { Bolao, Participante, dataBR, doisDigitos, hoje, moeda, ordenarDezenas, resumoFinanceiro } from './apostinha';
 
-type RGB = [number, number, number];
-const MARGEM = 14;
-const VERDE_ESCURO: RGB = [16, 34, 23];
-const VERDE: RGB = [27, 109, 47];
-const TEXTO: RGB = [30, 30, 30];
-const BORDA: RGB = [200, 212, 204];
-const FUNDO: RGB = [240, 245, 242];
+export type RGB = [number, number, number];
+export const MARGEM = 14;
+export const VERDE_ESCURO: RGB = [16, 34, 23];
+export const VERDE: RGB = [27, 109, 47];
+export const TEXTO: RGB = [30, 30, 30];
+export const BORDA: RGB = [200, 212, 204];
+export const FUNDO: RGB = [240, 245, 242];
 
-const criarDocumento = () => {
+export const criarDocumento = () => {
   const jsPDF = (window as any).jspdf?.jsPDF || (window as any).jsPDF;
   if (!jsPDF) throw new Error('Biblioteca de PDF não carregada. Recarregue a página.');
   return new jsPDF();
 };
 
-const cabecalho = (doc: any, titulo: string, subtitulo: string) => {
+export const cabecalho = (doc: any, titulo: string, subtitulo: string) => {
   const largura = doc.internal.pageSize.getWidth();
   doc.setFillColor(...VERDE_ESCURO);
   doc.rect(0, 0, largura, 28, 'F');
@@ -33,7 +33,7 @@ const cabecalho = (doc: any, titulo: string, subtitulo: string) => {
   doc.text(`Gerado em: ${new Date().toLocaleString('pt-BR')}`, largura - MARGEM, 12, { align: 'right' });
 };
 
-const rodape = (doc: any) => {
+export const rodape = (doc: any) => {
   const total = doc.internal.getNumberOfPages();
   const largura = doc.internal.pageSize.getWidth();
   const altura = doc.internal.pageSize.getHeight();
